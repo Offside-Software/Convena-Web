@@ -1,0 +1,253 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  username     String?
+  email        String   @unique
+  passwordHash String
+  avatarUrl    String?
+  university   String?
+  role         String   @default("student")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  createdEvents      Event[]             @relation("EventCreator")
+  eventMemberships   EventMember[]
+  registrations      EventRegistration[]
+  ownedOrganizations Organization[]      @relation("OrgOwner")
+  orgMemberships     OrgMember[]
+  submittedExpenses  ExpenseRecord[]     @relation("ExpenseSubmitter")
+  approvedExpenses   ExpenseRecord[]     @relation("ExpenseApprover")
+  assignedTasks      CommitteeTask[]
+}
+
+model Organization {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  type        String   @default("himpunan")
+  university  String
+  description String?
+  logoUrl     String?
+  ownerId     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner   User        @relation("OrgOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  roles   OrgRole[]
+  members OrgMember[]
+  events  Event[]
+}
+
+model OrgRole {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  description    String?
+  permissions    String[] @default([])
+  isSystem       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  members      OrgMember[]
+
+  @@unique([organizationId, name])
+}
+
+model OrgMember {
+  id             String   @id @default(uuid())
+  organizationId String
+  userId         String
+  roleId         String
+  division       String?
+  customTitle    String?
+  joinedAt       DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role         OrgRole      @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, userId])
+}
+
+model Event {
+  id                String   @id @default(uuid())
+  createdBy         String
+  organizationId    String?
+  title             String
+  slug              String   @unique
+  description       String?
+  shortDescription  String?
+  bannerUrl         String?
+  category          String   @default("seminar")
+  status            String   @default("published")
+  visibility        String   @default("public")
+  startDate         String
+  endDate           String
+  locationType      String   @default("offline")
+  venueName         String?
+  address           String?
+  city              String?
+  onlineUrl         String?
+  latitude          Float?
+  longitude         Float?
+  attendanceQrToken String?
+  organizationName  String?
+  company           String?
+  ticketTiers       Json     @default("[]")
+  tags              String[] @default([])
+  attendeeCount     Int      @default(0)
+  totalCapacity     Int      @default(500)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  creator       User                 @relation("EventCreator", fields: [createdBy], references: [id], onDelete: Cascade)
+  organization  Organization?        @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  members       EventMember[]
+  registrations EventRegistration[]
+  budgetPlans   BudgetCategoryPlan[]
+  expenses      ExpenseRecord[]
+  tasks         CommitteeTask[]
+  sponsorLeads  SponsorLead[]
+  certificates  Certificate[]
+}
+
+model EventMember {
+  id          String   @id @default(uuid())
+  eventId     String
+  userId      String
+  role        String   @default("committee")
+  customTitle String?
+  division    String?
+  joinedAt    DateTime @default(now())
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+}
+
+model EventRegistration {
+  id                  String   @id @default(uuid())
+  eventId             String
+  userId              String
+  tierId              String
+  tierName            String
+  price               Int      @default(0)
+  paymentMethod       String   @default("free")
+  paymentStatus       String   @default("paid")
+  status              String   @default("confirmed")
+  attendeeName        String
+  attendeeEmail       String
+  attendeePhone       String?
+  attendeeInstitution String?
+  ticketCode          String   @unique
+  checkedInAt         String?
+  createdAt           DateTime @default(now())
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model BudgetCategoryPlan {
+  id            String   @id @default(uuid())
+  eventId       String
+  category      String
+  label         String
+  plannedAmount Float    @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, category])
+}
+
+model ExpenseRecord {
+  id            String   @id @default(uuid())
+  eventId       String
+  title         String
+  category      String   @default("other")
+  amount        Float
+  receiptUrl    String?
+  receiptDate   String
+  submittedById String?
+  submittedBy   String
+  division      String   @default("Divisi Kepanitiaan")
+  spjStatus     String   @default("submitted")
+  approvedById  String?
+  approvedBy    String?
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  event     Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  submitter User? @relation("ExpenseSubmitter", fields: [submittedById], references: [id], onDelete: SetNull)
+  approver  User? @relation("ExpenseApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+}
+
+model CommitteeTask {
+  id           String   @id @default(uuid())
+  eventId      String
+  title        String
+  description  String   @default("")
+  assigneeId   String?
+  assigneeName String   @default("Panitia")
+  division     String   @default("Umum")
+  dueDate      String   @default("")
+  status       String   @default("todo")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  event    Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  assignee User? @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+}
+
+model SponsorPackage {
+  id         String   @id @default(uuid())
+  name       String
+  tier       String
+  price      Int
+  benefits   String[] @default([])
+  slotsTotal Int      @default(5)
+  slotsTaken Int      @default(0)
+}
+
+model SponsorLead {
+  id            String   @id @default(uuid())
+  eventId       String?
+  companyName   String
+  contactPerson String
+  contactEmail  String?
+  packageId     String?
+  packageName   String
+  dealValue     Float    @default(0)
+  stage         String   @default("prospect")
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  event Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+}
+
+model Certificate {
+  id            String   @id @default(uuid())
+  code          String   @unique
+  eventId       String
+  eventTitle    String
+  recipientName String
+  recipientEmail String?
+  role          String   @default("Peserta")
+  issuedAt      String
+  organizerName String
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+}
