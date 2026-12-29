@@ -107,10 +107,13 @@ model Event {
   organization      Organization?         @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   members           EventMember[]
   invitations       EventInvitation[]
-  budgetCategories  EventBudgetCategory[]
-  expenses          EventExpense[]
-  tasks             EventTask[]
-  registrations     EventRegistration[]
+  budgetCategories     EventBudgetCategory[]
+  expenses             EventExpense[]
+  tasks                EventTask[]
+  registrations        EventRegistration[]
+  certificateTemplates CertificateTemplate[]
+  certificates         Certificate[]
+  sponsorLeads         SponsorLead[]
 
   @@map("events")
 }
@@ -228,4 +231,94 @@ model EventRegistration {
 
   @@unique([eventId, userId])
   @@map("event_registrations")
+}
+
+model CertificateTemplate {
+  id               Uuid          @id @onCreate(uuid())
+  eventId          Uuid          @map("event_id")
+  name             String(storage: varchar, length: 255)
+  category         String(storage: varchar, length: 50) @default("attendance")
+  colors           Json(storage: jsonb) @default(json`{}`)
+  borderStyle      String(storage: varchar, length: 50) @default("rounded") @map("border_style")
+  borderWidth      Int           @default(4) @map("border_width")
+  orientation      String(storage: varchar, length: 32) @default("landscape")
+  logoUrl          String?       @map("logo_url")
+  embedLogoInQr    Boolean       @default(true) @map("embed_logo_in_qr")
+  badgeText        String(storage: varchar, length: 255)? @map("badge_text")
+  title            String(storage: varchar, length: 255)
+  subtitle         String(storage: varchar, length: 255)
+  description      String
+  showStudentId    Boolean       @default(true) @map("show_student_id")
+  showGroupMembers Boolean       @default(false) @map("show_group_members")
+  signatories      Json(storage: jsonb) @default(json`[]`)
+  createdAt        DateTime      @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt        DateTime      @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+  event            Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  certificates     Certificate[]
+
+  @@map("certificate_templates")
+}
+
+model Certificate {
+  id                Uuid                 @id @onCreate(uuid())
+  eventId           Uuid                 @map("event_id")
+  templateId        Uuid?                @map("template_id")
+  certificateNumber String(storage: varchar, length: 100) @unique @map("certificate_number")
+  recipientName     String(storage: varchar, length: 255) @map("recipient_name")
+  recipientEmail    String(storage: varchar, length: 255) @map("recipient_email")
+  studentId         String(storage: varchar, length: 64)? @map("student_id")
+  company           String(storage: varchar, length: 255) @default("Telkom University")
+  eventTitle        String(storage: varchar, length: 255) @map("event_title")
+  organizationName  String(storage: varchar, length: 255) @map("organization_name")
+  issueDate         String(storage: varchar, length: 64) @map("issue_date")
+  role              String(storage: varchar, length: 50) @default("attendee")
+  category          String(storage: varchar, length: 50)? @default("attendance")
+  recipientType     String(storage: varchar, length: 50)? @default("participant") @map("recipient_type")
+  groupName         String(storage: varchar, length: 255)? @map("group_name")
+  groupMembers      Json(storage: jsonb)? @map("group_members")
+  rank              String(storage: varchar, length: 120)?
+  roleLabel         String(storage: varchar, length: 120)? @map("role_label")
+  verified          Boolean              @default(true)
+  qrCodeUrl         String?              @map("qr_code_url")
+  signatories       Json(storage: jsonb) @default(json`[]`)
+  templateSnapshot  Json(storage: jsonb)? @map("template_snapshot")
+  createdAt         DateTime             @default(now()) @onCreate(now()) @map("created_at")
+  event             Event                @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  template          CertificateTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@map("certificates")
+}
+
+model SponsorPackage {
+  id           Uuid          @id @onCreate(uuid())
+  name         String(storage: varchar, length: 150) @unique
+  price        Float         @default(0)
+  slotLimit    Int           @default(1) @map("slot_limit")
+  slotsFilled  Int           @default(0) @map("slots_filled")
+  deliverables Json(storage: jsonb) @default(json`[]`)
+  color        String(storage: varchar, length: 50) @default("#CFFE06")
+  createdAt    DateTime      @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt    DateTime      @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+  @@map("sponsor_packages")
+}
+
+model SponsorLead {
+  id                Uuid     @id @onCreate(uuid())
+  eventId           Uuid?    @map("event_id")
+  companyName       String(storage: varchar, length: 255) @map("company_name")
+  contactPerson     String(storage: varchar, length: 255) @map("contact_person")
+  email             String(storage: varchar, length: 255)
+  phone             String(storage: varchar, length: 64) @default("")
+  stage             String(storage: varchar, length: 50) @default("prospect")
+  packageInterest   String(storage: varchar, length: 150)? @map("package_interest")
+  value             Float    @default(0)
+  lastContactDate   String(storage: varchar, length: 64) @map("last_contact_date")
+  notes             String   @default("")
+  assignedCommittee String(storage: varchar, length: 255) @default("") @map("assigned_committee")
+  createdAt         DateTime @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt         DateTime @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+  event             Event?   @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@map("sponsor_leads")
 }
